@@ -4,7 +4,7 @@ A year-at-a-glance family calendar for Mum, Dad, Remi and Marley. Mum and Dad ca
 
 - **App:** a web app you install to your home screen (iPhone and Android), hosted free on GitHub Pages
 - **Data:** a Google Sheet that you can also open and edit directly
-- **Notifications:** sent straight to the app through Firebase (free), or through the ntfy app. There's also an optional morning summary of the day's plans.
+- **Notifications:** sent straight to the app through Firebase (free). There's also an optional morning summary of the day's plans.
 
 Setup takes about 15 minutes and is easiest on a computer.
 
@@ -17,7 +17,6 @@ Setup takes about 15 minutes and is easiest on a computer.
 3. Delete what's in `Code.gs`, then paste in the whole of [`apps-script/Code.gs`](apps-script/Code.gs) from this repo.
 4. Edit the three settings at the top of the file:
    - `SECRET`: a long private phrase, for example `pavlova-kangaroo-sunset-4471`.
-   - `PEOPLE`: already set to **Mum** and **Dad**. Change the `CHANGE-ME` part of each topic to something random. If Remi or Marley get phones later, add them here.
    - `APP_URL`: leave this blank for now. You'll fill it in at step 2.
 5. Click **⚙ Project Settings** and set the **Time zone** to yours (for example Australia/Melbourne).
 6. Click **Deploy → New deployment**. Choose the gear icon, then **Web app**, and set:
@@ -40,7 +39,7 @@ Setup takes about 15 minutes and is easiest on a computer.
 ## 3. Install on both phones
 
 1. Open the GitHub Pages address on your phone.
-2. Settings opens automatically. Enter your **name** (**Mum** or **Dad**, exactly as written in `PEOPLE`), the **Web app URL** and the **key** (your `SECRET`), then tap Save.
+2. Settings opens automatically. Enter your **name** (**Mum** or **Dad**), the **Web app URL** and the **key** (your `SECRET`), then tap Save.
 3. Tap **Share setup link** and send it to your partner. When they open it, the URL and key are already filled in, so they only need to type their name.
 4. Add the app to your home screen:
    - **iPhone (Safari):** tap Share, then **Add to Home Screen**.
@@ -48,7 +47,7 @@ Setup takes about 15 minutes and is easiest on a computer.
 
 ## 4. Notifications with Firebase (recommended, about 10 min on a computer)
 
-Firebase sends notifications straight to the Robinson's app, so you don't need another app. It's free.
+Firebase sends notifications straight to the Robinson's app. It's free.
 
 1. Go to [console.firebase.google.com](https://console.firebase.google.com), click **Create a project**, name it `Robinsons`, turn Google Analytics **off**, and create it.
 2. On the project home page, click the **</>** (Web) button. Name the app `Robinson's` and click **Register app**. Copy the `firebaseConfig = { ... }` part (just the `{ ... }`) and paste it into `FIREBASE_CONFIG` in the script, in place of `null`.
@@ -62,10 +61,6 @@ After that, when someone adds or changes an event, everyone **else** gets a noti
 
 **Optional morning summary:** run `setUpDailyDigest` once in the script editor. Every day at about 7am, everyone gets a list of that day's events.
 
-<details><summary>Using ntfy instead</summary>
-
-If you'd rather not set up Firebase, each person can install the free **ntfy** app and subscribe to their own topic from `PEOPLE` in the script. Leave the Firebase settings as they are. Anyone who has Firebase notifications turned on won't also get ntfy notifications.
-</details>
 
 ---
 
@@ -90,7 +85,6 @@ If you'd rather not set up Firebase, each person can install the free **ntfy** a
 ## Privacy notes
 
 - Anyone with both the web app URL **and** the key can read and edit the calendar. Only share the setup link with each other.
-- If you use ntfy, its topics are public to anyone who knows the name, so pick long, random topic names.
 - The Firebase service account key in your script can send notifications to your phones, so keep the script private and never post it online.
 
 ## Files

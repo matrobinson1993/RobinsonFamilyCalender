@@ -9,44 +9,23 @@
 // A long private phrase. Both phones use it to talk to the sheet. Anyone with it can read/edit the calendar.
 const SECRET = 'change-me';
 
-// OPTIONAL backup notifications through the ntfy app. Not needed if you use Firebase below.
-// Names must match what each person types in the app's Settings. Set a topic to '' to turn ntfy off for them.
-// Anyone with Firebase notifications turned on in the app won't get ntfy as well.
-const PEOPLE = {
-  'Mum': 'robinsons-mum-CHANGE-ME-7k2p9x',
-  'Dad': 'robinsons-dad-CHANGE-ME-q4m8z1',
-};
-
-// EMAIL notifications (simplest and most reliable). Put each person's email address here.
-// Google sends these itself. With the Gmail app on your phone, they arrive like a normal notification.
-// Anyone with an email address here gets email instead of ntfy.
-const EMAILS = {
-  'Mum': '',
-  'Dad': '',
-};
-
-// ntfy access token (starts with tk_). Free ntfy.sh account → Account → Access tokens → Create.
-// Without it, ntfy counts everyone on Google's shared servers together and soon runs out (error 429).
-const NTFY_TOKEN = '';
-
 // Optional: your GitHub Pages address, so tapping a notification opens the app.
 const APP_URL = '';
 
 // ---- Firebase notifications (see README, "Notifications with Firebase") ----
-// 1. Firebase console → Project settings → General → Your apps → Web app → copy the firebaseConfig { ... }
+// 1. Firebase console → Settings → General → Your apps → Web app → copy the firebaseConfig { ... }
 //    and paste it here in place of null.
 const FIREBASE_CONFIG = null;
 
-// 2. Project settings → Cloud Messaging → Web Push certificates → Generate key pair → paste the key here.
+// 2. Settings → General → Cloud Messaging tab → Web Push certificates → Generate key pair → paste the key here.
 const VAPID_KEY = '';
 
-// 3. Project settings → Service accounts → Generate new private key. Open the downloaded .json file,
+// 3. Settings → General → Service accounts tab → Generate new private key. Open the downloaded .json file,
 //    copy ALL of it, and paste it here in place of null. Keep this private.
 const SERVICE_ACCOUNT = null;
 
 /***********************************/
 
-const NTFY_SERVER = 'https://ntfy.sh';
 const EVENTS = 'Events';
 const LOG = 'Log';
 const DEVICES = 'Devices';
@@ -142,7 +121,7 @@ function readLog_() {
 
 function snapshot_() {
   return {
-    ok: true, events: readEvents_(), log: readLog_(), topics: PEOPLE,
+    ok: true, events: readEvents_(), log: readLog_(),
     push: firebaseReady_() ? { config: FIREBASE_CONFIG, vapidKey: VAPID_KEY } : null,
   };
 }
@@ -283,68 +262,24 @@ function fcm_(token, title, body) {
 
 // Notify everyone except `except` (pass null to notify everyone).
 function sendAll_(title, body, except) {
-  const results = [], hasApp = {};
-  if (firebaseReady_()) {
-    readDevices_().forEach(d => {
-      if (d.who === except) return;
-      hasApp[d.who] = true;
-      results.push({ name: d.who, via: 'app', status: fcm_(d.token, title, body) });
-    });
+  const results = [];
+  if (!firebaseReady_()) {
+    console.log('Firebase is not set up yet: fill in FIREBASE_CONFIG, VAPID_KEY and SERVICE_ACCOUNT at the top.');
+    return results;
   }
-  Object.keys(EMAILS).forEach(name => {
-    const to = String(EMAILS[name] || '').trim();
-    if (name === except || hasApp[name] || !to) return;
-    hasApp[name] = true;
-    results.push({ name: name, via: 'email', status: email_(to, title, body) });
-  });
-  Object.keys(PEOPLE).forEach(name => {
-    const topic = PEOPLE[name];
-    if (name === except || hasApp[name] || !topic || topic.indexOf('CHANGE-ME') >= 0) return;
-    results.push({ name: name, via: 'ntfy', status: push_(topic, title, body) });
+  readDevices_().forEach(d => {
+    if (d.who === except) return;
+    results.push({ name: d.who, via: 'app', status: fcm_(d.token, title, body) });
   });
   console.log(JSON.stringify(results));
   return results;
 }
 
-/* ---------- email ---------- */
-
-function email_(to, title, body) {
-  try {
-    MailApp.sendEmail({
-      to: to, name: "Robinson's", subject: "📅 " + title,
-      body: body + (APP_URL ? '\n\nOpen the calendar: ' + APP_URL : ''),
-    });
-    console.log('email ' + to + ' -> sent');
-    return 200;
-  } catch (err) {
-    console.warn('email failed: ' + err);
-    return String(err.message || err).slice(0, 120);
-  }
-}
-
-/* ---------- ntfy (optional backup) ---------- */
+/* ---------- message text ---------- */
 
 function prettyDate_(ds) {
   const p = ds.split('-').map(Number);
   return Utilities.formatDate(new Date(p[0], p[1] - 1, p[2]), Session.getScriptTimeZone(), 'EEE d MMM yyyy');
-}
-
-function push_(topic, title, message) {
-  const headers = { Title: title, Tags: 'spiral_calendar' };
-  if (APP_URL) headers.Click = APP_URL;
-  if (NTFY_TOKEN) headers.Authorization = 'Bearer ' + NTFY_TOKEN;
-  try {
-    const res = UrlFetchApp.fetch(NTFY_SERVER + '/' + encodeURIComponent(topic), {
-      method: 'post', payload: message, contentType: 'text/plain; charset=utf-8',
-      headers: headers, muteHttpExceptions: true,
-    });
-    const code = res.getResponseCode();
-    console.log('ntfy ' + topic + ' -> ' + code + ' ' + (code === 200 ? '' : res.getContentText().slice(0, 200)));
-    return code;
-  } catch (err) {
-    console.warn('ntfy failed: ' + err);
-    return String(err.message || err).slice(0, 120);
-  }
 }
 
 function prettyTime_(t) {

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 13; // shown in Settings
+const APP_VERSION = 14; // shown in Settings
 
 /* ---------- constants & helpers ---------- */
 const CATS = {
@@ -39,7 +39,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 
 /* ---------- state ---------- */
 let cfg = store.get('oy.cfg', {});
-let server = store.get('oy.server', { events: [], log: [], topics: {} });
+let server = store.get('oy.server', { events: [], log: [], push: null });
 let outbox = store.get('oy.outbox', []);
 let events = [];
 let year = new Date().getFullYear();
@@ -375,7 +375,7 @@ async function refresh() {
 }
 
 function applyServer(j) {
-  server = { events: j.events || [], log: j.log || [], topics: j.topics || {}, push: j.push || null };
+  server = { events: j.events || [], log: j.log || [], push: j.push || null };
   store.set('oy.server', server);
   // Tell me what my partner changed since I last looked
   const seen = store.get('oy.seen', '');
@@ -500,9 +500,8 @@ async function refreshPushToken() {
 // "Send test notification" button: notifies everyone, including you, and shows how each one went.
 function statusText(s) {
   if (s === 200) return 'sent ✓';
-  if (s === 429) return 'blocked: daily limit (429). Add an ntfy access token to the script';
   if (s === 404) return 'phone no longer registered (404)';
-  if (s === 401 || s === 403) return `not allowed (${s}): check the ntfy token or Firebase key`;
+  if (s === 401 || s === 403) return `not allowed (${s}): check the Firebase settings in the script`;
   return `failed (${s})`;
 }
 async function sendTest() {
@@ -517,7 +516,7 @@ async function sendTest() {
     }
     const n = j.notified || [];
     el.innerHTML = n.length
-      ? n.map(x => `${esc(x.name)} <small>(${esc(x.via || 'ntfy')})</small>: ${esc(statusText(x.status))}`).join('<br>')
+      ? n.map(x => `${esc(x.name)} ${esc(statusText(x.status))}`).join('<br>')
       : 'Nobody has notifications set up yet.';
   } catch (err) {
     el.textContent = "Couldn't reach the sheet: " + err.message;
@@ -531,20 +530,14 @@ function openSettings() {
   setForm.elements.name.value = cfg.name || '';
   setForm.elements.api.value = cfg.api || '';
   setForm.elements.key.value = cfg.key || '';
-  const names = Object.keys(server.topics || {});
-  $('#peopleList').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
-  const topic = server.topics?.[cfg.name];
+  $('#peopleList').innerHTML = FAMILY.map(f => `<option value="${esc(f.name)}">`).join('');
   const pushOn = store.get('oy.push', '') && 'Notification' in window && Notification.permission === 'granted';
   if (server.push) {
     $('#notifyInfo').innerHTML = `🔔 <b>Notifications</b><br>Get a notification when someone else changes the calendar.` +
       `<button type="button" id="pushBtn" class="btn wide">${pushOn ? 'Notifications are on ✓ (tap to refresh)' : 'Turn on notifications on this phone'}</button>` +
       `<div id="pushStatus" class="push-status">${isIOS && !isStandalone() ? "On iPhone this only works once Robinson's is on your Home Screen." : ''}</div>`;
     $('#pushBtn').onclick = enablePush;
-  } else $('#notifyInfo').innerHTML = topic
-    ? `🔔 <b>Notifications:</b> install the free <b>ntfy</b> app, tap +, and subscribe to <code>${esc(topic)}</code>. You'll get a push whenever ${esc(names.filter(n => n !== cfg.name).join(' or ') || 'your partner')} changes something.`
-    : names.length
-      ? `Your name needs to match one in the script (${names.map(esc).join(', ')}) to get notifications.`
-      : 'Once connected, your notification topic will show here.';
+  } else $('#notifyInfo').innerHTML = '🔔 <b>Notifications</b><br>Not set up yet: Firebase needs adding to the Google script (see the README).';
   $('#notifyInfo').insertAdjacentHTML('beforeend',
     '<button type="button" id="testBtn" class="btn wide">Send test notification</button><div id="testStatus" class="push-status"></div>');
   $('#testBtn').onclick = sendTest;
@@ -641,7 +634,7 @@ setForm.addEventListener('submit', e => {
   cfg = { name: setForm.elements.name.value.trim(), api: setForm.elements.api.value.trim(), key: setForm.elements.key.value.trim() };
   store.set('oy.cfg', cfg);
   $('#settings').close();
-  refresh().then(() => { if (server.topics?.[cfg.name] && !store.get('oy.toldTopic', false)) { store.set('oy.toldTopic', true); openSettings(); } });
+  refresh();
 });
 
 $('#shareSetup').onclick = async () => {
