@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 // People who use the app on their own phone
 const PHONE_USERS = ['Mum', 'Dad'];
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent); // shown in Settings
@@ -65,14 +65,6 @@ function keepSetupInUrl() {
   if (!cfg.api || !cfg.key) return;
   const want = `?api=${encodeURIComponent(cfg.api)}&key=${encodeURIComponent(cfg.key)}`;
   if (location.search !== want) history.replaceState(null, '', location.pathname + want);
-  if (IS_IOS) {
-    const base = location.origin + location.pathname;
-    const m = { name: 'Robinson Family Calendar', short_name: "Robinson's", start_url: base + want, scope: base,
-      display: 'standalone', background_color: '#fbf5ec', theme_color: '#fbf5ec',
-      icons: [{ src: new URL('icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] };
-    const link = document.querySelector('link[rel=manifest]');
-    if (link) link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
-  }
 }
 keepSetupInUrl();
 
@@ -658,6 +650,28 @@ setForm.addEventListener('submit', e => {
 });
 
 /* ---------- first-time "who are you?" ---------- */
+// No connection saved on this phone (e.g. an iPhone home-screen app): paste Dad's link
+function showConnect() {
+  $('#whoamiBtns').innerHTML =
+    `<div class="connect"><input id="connectLink" type="url" placeholder="Paste the link Dad sent you">` +
+    `<button class="btn primary wide" id="connectGo">Connect</button>` +
+    `<button class="btn wide" id="connectDad" type="button">I'm Dad: enter details instead</button></div>`;
+  document.querySelector('.whoami-card p').textContent = 'Paste the link Dad sent you to connect.';
+  $('#whoamiNote').textContent = '';
+  $('#whoami').hidden = false;
+  $('#connectGo').onclick = () => {
+    try {
+      const u = new URL($('#connectLink').value.trim());
+      const api = u.searchParams.get('api'), key = u.searchParams.get('key');
+      if (!api || !key) throw new Error();
+      cfg.api = api; cfg.key = key; store.set('oy.cfg', cfg); keepSetupInUrl();
+      document.querySelector('.whoami-card p').textContent = "Who's this phone for?";
+      showWhoami(); refresh();
+    } catch { $('#whoamiNote').textContent = "That doesn't look like the setup link. Copy the whole link from Dad's message."; }
+  };
+  $('#connectDad').onclick = () => { $('#whoami').hidden = true; openSettings(); };
+}
+
 function showWhoami() {
   $('#whoamiBtns').innerHTML = PHONE_USERS.map(n =>
     `<button class="btn big" data-me="${esc(n)}" style="--p:${personColor(n)}">${esc(n)}</button>`).join('');
@@ -668,7 +682,7 @@ function showWhoami() {
 }
 
 async function pickMe(name) {
-  cfg.name = name; store.set('oy.cfg', cfg);
+  cfg.name = name; store.set('oy.cfg', cfg); store.set('oy.picked', true);
   // Ask for notifications straight away, while it still counts as a tap (needed on iPhone)
   let perm = 'default';
   const canPush = 'Notification' in window && 'serviceWorker' in navigator && (!IS_IOS || isStandalone());
@@ -721,6 +735,6 @@ if ('serviceWorker' in navigator) {
 applyBackground();
 renderAll();
 setView(view);
-if (!cfg.api || !cfg.key) openSettings();
-else if (!cfg.name) { showWhoami(); refresh(); }
+if (!cfg.api || !cfg.key) showConnect();
+else if (!cfg.name || !store.get('oy.picked', false)) { showWhoami(); refresh(); }
 else refresh();

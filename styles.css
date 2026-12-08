@@ -235,3 +235,5 @@ body.has-bg .mcell:not(.blank) { background: color-mix(in srgb, var(--bg) 75%, t
   border-radius: 20px; box-shadow: var(--shadow); }
 .btn.big:active { transform: scale(.96); }
 .whoami-note { margin-top: 18px !important; font-size: 14px !important; }
+.connect { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.whoami-btns { flex-wrap: wrap; }
