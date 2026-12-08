@@ -1,4 +1,5 @@
 'use strict';
+const APP_VERSION = 11; // shown in Settings
 
 /* ---------- constants & helpers ---------- */
 const CATS = {
@@ -473,6 +474,7 @@ async function sendTest() {
 /* ---------- settings ---------- */
 const setForm = $('#setForm');
 function openSettings() {
+  document.querySelectorAll('.app-version').forEach(el => el.remove());
   setForm.elements.name.value = cfg.name || '';
   setForm.elements.api.value = cfg.api || '';
   setForm.elements.key.value = cfg.key || '';
@@ -493,6 +495,7 @@ function openSettings() {
   $('#notifyInfo').insertAdjacentHTML('beforeend',
     '<button type="button" id="testBtn" class="btn wide">Send test notification</button><div id="testStatus" class="push-status"></div>');
   $('#testBtn').onclick = sendTest;
+  $('#notifyInfo').insertAdjacentHTML('afterend', `<small class="app-version">App version ${APP_VERSION}</small>`);
   $('#settings').showModal();
 }
 
@@ -579,7 +582,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', refresh);
 setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 45000);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then(reg => { reg.update(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); }); })
+    .catch(() => {});
+  // When a new version takes over, reload once so the update shows straight away.
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+}
 
 /* ---------- start ---------- */
 applyBackground();

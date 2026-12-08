@@ -184,3 +184,4 @@ body.has-bg .empty { display: block; }
 .info .btn.wide { margin-top: 10px; }
 
 label.btn { color: var(--ink); flex-direction: row; justify-content: center; }
+.app-version { color: var(--muted); text-align: center; font-size: 12px; }
