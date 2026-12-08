@@ -15,6 +15,7 @@
 <title>Robinson Family Calendar</title>
 </head>
 <body>
+<div id="bgLayer" class="bg-layer" aria-hidden="true"></div>
 <div class="stick">
 <header class="top">
   <button id="prevYear" class="icon-btn" aria-label="Previous year">‹</button>
@@ -104,6 +105,13 @@
     <datalist id="peopleList"></datalist>
     <label>Sheet web app URL<input name="api" required type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
     <label>Shared key<input name="key" required placeholder="The SECRET from the script"></label>
+    <div class="field">
+      <span class="lbl">Background photo <small>(just on this phone)</small></span>
+      <div class="chips">
+        <label class="btn" style="flex:none">Choose photo…<input id="bgFile" type="file" accept="image/*" hidden></label>
+        <button type="button" id="bgRemove" class="btn">Remove</button>
+      </div>
+    </div>
     <div id="notifyInfo" class="info"></div>
     <div class="actions">
       <button type="button" id="shareSetup" class="btn">Share setup link</button>

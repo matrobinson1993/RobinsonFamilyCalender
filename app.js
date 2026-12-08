@@ -312,6 +312,48 @@ function markSeen() {
   $('#badge').hidden = true;
 }
 
+/* ---------- background photo ---------- */
+// A photo picked in Settings wins (this phone only). Otherwise, if the repo has a
+// background.jpg file, everyone sees that.
+function applyBackground() {
+  const mine = store.get('oy.bg', '');
+  const set = url => {
+    $('#bgLayer').style.backgroundImage = url ? `url("${url}")` : '';
+    document.body.classList.toggle('has-bg', !!url);
+  };
+  if (mine) return set(mine);
+  set('');
+  fetch('background.jpg', { method: 'HEAD' }).then(r => { if (r.ok && !store.get('oy.bg', '')) set('background.jpg'); }).catch(() => {});
+}
+
+function shrinkImage(file, max = 1600) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Couldn't read that photo")); };
+    img.src = url;
+  });
+}
+
+$('#bgFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = await shrinkImage(file);
+    try { localStorage.setItem('oy.bg', JSON.stringify(data)); }
+    catch { return toast('That photo is too big. Try a smaller one.'); }
+    applyBackground(); toast('Background updated');
+  } catch (err) { toast(err.message); }
+  e.target.value = '';
+});
+$('#bgRemove').onclick = () => { localStorage.removeItem('oy.bg'); applyBackground(); toast('Background removed'); };
+
 /* ---------- settings ---------- */
 const setForm = $('#setForm');
 function openSettings() {
@@ -415,6 +457,7 @@ setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 45
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ---------- start ---------- */
+applyBackground();
 renderAll();
 requestAnimationFrame(() => document.querySelector('.month.current')?.scrollIntoView({ block: 'center' }));
 if (!cfg.api || !cfg.key || !cfg.name) openSettings();

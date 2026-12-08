@@ -71,6 +71,7 @@ After that, whenever one of you changes something, the other gets a notification
   - **On hold:** for plans that aren't confirmed yet. They show dashed and striped until you untick it.
   - **Repeats every year:** good for birthdays and anniversaries.
   - **Type** (colour) and **notes**.
+- **Background photo:** go to ⚙︎ Settings, then **Choose photo…**, and pick any photo from your phone. It's saved only on that phone, so each of you can choose your own. If you'd like the same photo on both phones, upload it to the repo with the name `background.jpg` (next to `index.html`). Everyone sees it unless they've picked their own.
 - To change the family names or colours, edit the `FAMILY` list near the top of `app.js`.
 - If you're offline, your changes are saved and sync automatically when you're back online.
 - You can also edit the **Events** tab in the Google Sheet directly. Keep dates as `YYYY-MM-DD`.
