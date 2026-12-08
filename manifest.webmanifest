@@ -1,6 +1,6 @@
 {
   "name": "Robinson Family Calendar",
-  "short_name": "Robinsons",
+  "short_name": "Robinson Calendar",
   "description": "The Robinson family yearly calendar",
   "start_url": "./",
   "scope": "./",
