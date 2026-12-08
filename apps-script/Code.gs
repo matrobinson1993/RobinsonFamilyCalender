@@ -63,8 +63,11 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: err.message });
   }
-  if (note) notifyOthers_(who, note);
-  return json_(snapshot_());
+  const snap = snapshot_();
+  snap.version = 3;
+  snap.notified = note ? notifyOthers_(who, note) : [];
+  snap.people = Object.keys(PEOPLE);
+  return json_(snap);
 }
 
 /* ---------- data ---------- */
@@ -188,12 +191,16 @@ function push_(topic, title, message) {
   const headers = { Title: title, Tags: 'spiral_calendar' };
   if (APP_URL) headers.Click = APP_URL;
   try {
-    UrlFetchApp.fetch(NTFY_SERVER + '/' + encodeURIComponent(topic), {
+    const res = UrlFetchApp.fetch(NTFY_SERVER + '/' + encodeURIComponent(topic), {
       method: 'post', payload: message, contentType: 'text/plain; charset=utf-8',
       headers: headers, muteHttpExceptions: true,
     });
+    const code = res.getResponseCode();
+    console.log('ntfy ' + topic + ' -> ' + code + ' ' + (code === 200 ? '' : res.getContentText().slice(0, 200)));
+    return code;
   } catch (err) {
     console.warn('ntfy failed: ' + err);
+    return String(err.message || err).slice(0, 120);
   }
 }
 
@@ -210,10 +217,17 @@ function describe_(ev) {
   return ev.title + forWho + (ev.tentative ? ' [on hold]' : '') + '\n' + when;
 }
 
+// Returns who was notified and how it went, so the app can show it.
 function notifyOthers_(who, note) {
+  const results = [];
   Object.keys(PEOPLE).forEach(name => {
-    if (name !== who) push_(PEOPLE[name], who + ' ' + note.action + ' an event', describe_(note.ev));
+    if (name === who) return;
+    let status;
+    try { status = push_(PEOPLE[name], who + ' ' + note.action + ' an event', describe_(note.ev)); }
+    catch (err) { status = String(err.message || err).slice(0, 120); }
+    results.push({ name: name, status: status });
   });
+  return results;
 }
 
 /* ---------- optional extras (run from the editor) ---------- */

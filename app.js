@@ -271,6 +271,22 @@ function queue(action, event) {
 }
 
 let flushing = false;
+// Tell the person whether their partner was notified
+function reportNotify(j) {
+  if (j.version === undefined) {
+    return toast('Saved. Your Google script is an old version: redeploy it as a New version to get notifications.');
+  }
+  const people = j.people || [];
+  if (cfg.name && !people.includes(cfg.name)) {
+    return toast(`Saved. Your name "${cfg.name}" isn't in the script (it has ${people.join(', ')}). Fix it in ⚙︎ Settings.`);
+  }
+  const n = j.notified || [];
+  if (!n.length) return toast('Saved. Nobody else to notify.');
+  const bad = n.filter(x => x.status !== 200);
+  if (!bad.length) toast(`Saved 🔔 Sent to ${n.map(x => x.name).join(' & ')}`);
+  else toast(`Saved, but the notification to ${bad.map(x => `${x.name} failed (${x.status})`).join(', ')}`);
+}
+
 async function flush() {
   if (flushing || !cfg.api) return !outbox.length;
   flushing = true; setSync('busy');
@@ -279,6 +295,7 @@ async function flush() {
       const j = await post(outbox[0]);
       outbox.shift(); store.set('oy.outbox', outbox);
       applyServer(j);
+      reportNotify(j);
     }
     setSync('ok');
     return true;
