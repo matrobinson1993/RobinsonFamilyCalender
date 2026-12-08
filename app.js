@@ -1,5 +1,7 @@
 'use strict';
-const APP_VERSION = 16;
+const APP_VERSION = 17;
+// The family's Google script. Phones connect to it with the family PIN.
+const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbzqCbZxxjw4tcW89VBExH_3msKgCvbzrSXoXZ9awCj0SxayXD5iDUEfxuTVQv1_aVYo/exec';
 // People who use the app on their own phone
 const PHONE_USERS = ['Mum', 'Dad'];
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent); // shown in Settings
@@ -59,14 +61,10 @@ let filter = store.get('oy.filter', 'all');
   if (p.get('api')) {
     cfg.api = p.get('api'); cfg.key = p.get('key') || '';
     store.set('oy.cfg', cfg);
+    history.replaceState(null, '', location.pathname);
   }
 })();
-function keepSetupInUrl() {
-  if (!cfg.api || !cfg.key) return;
-  const want = `?api=${encodeURIComponent(cfg.api)}&key=${encodeURIComponent(cfg.key)}`;
-  if (location.search !== want) history.replaceState(null, '', location.pathname + want);
-}
-keepSetupInUrl();
+function keepSetupInUrl() {}
 
 /* ---------- event logic ---------- */
 function covers(e, ds) {
@@ -650,25 +648,34 @@ setForm.addEventListener('submit', e => {
 });
 
 /* ---------- first-time "who are you?" ---------- */
-// No connection saved on this phone (e.g. an iPhone home-screen app): paste Dad's link
+// No connection saved on this phone: type the family PIN once
 function showConnect() {
+  document.querySelector('.whoami-card p').textContent = 'Enter the family PIN';
   $('#whoamiBtns').innerHTML =
-    `<div class="connect"><input id="connectLink" type="url" placeholder="Paste the link Dad sent you">` +
-    `<button class="btn primary wide" id="connectGo">Connect</button>` +
-    `<button class="btn wide" id="connectDad" type="button">I'm Dad: enter details instead</button></div>`;
-  document.querySelector('.whoami-card p').textContent = 'Paste the link Dad sent you to connect.';
+    `<div class="connect"><input id="pinInput" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="••••">` +
+    `<button class="btn primary wide" id="pinGo">Continue</button>` +
+    `<button class="link-btn" id="connectDad" type="button">Dad: connection settings</button></div>`;
   $('#whoamiNote').textContent = '';
   $('#whoami').hidden = false;
-  $('#connectGo').onclick = () => {
+  const go = async () => {
+    const pin = $('#pinInput').value.trim();
+    if (!pin) return;
+    $('#pinGo').disabled = true; $('#whoamiNote').textContent = 'Checking…';
     try {
-      const u = new URL($('#connectLink').value.trim());
-      const api = u.searchParams.get('api'), key = u.searchParams.get('key');
-      if (!api || !key) throw new Error();
-      cfg.api = api; cfg.key = key; store.set('oy.cfg', cfg); keepSetupInUrl();
+      const r = await fetch(DEFAULT_API, { method: 'POST', body: JSON.stringify({ action: 'join', pin }) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Wrong PIN');
+      cfg.api = DEFAULT_API; cfg.key = j.key; store.set('oy.cfg', cfg);
       document.querySelector('.whoami-card p').textContent = "Who's this phone for?";
       showWhoami(); refresh();
-    } catch { $('#whoamiNote').textContent = "That doesn't look like the setup link. Copy the whole link from Dad's message."; }
+    } catch (err) {
+      $('#whoamiNote').textContent = err.message === 'Failed to fetch' ? 'No internet connection. Try again.' : err.message;
+      $('#pinGo').disabled = false;
+    }
   };
+  $('#pinGo').onclick = go;
+  $('#pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  setTimeout(() => $('#pinInput').focus(), 50);
   $('#connectDad').onclick = () => { $('#whoami').hidden = true; openSettings(); };
 }
 
@@ -678,6 +685,7 @@ function showWhoami() {
   $('#whoamiNote').textContent = IS_IOS && !isStandalone()
     ? "Tip: after this, tap Share → Add to Home Screen, then open Robinson's from your home screen."
     : '';
+  document.querySelector('.whoami-card p').textContent = "Who's this phone for?";
   $('#whoami').hidden = false;
 }
 
@@ -706,12 +714,10 @@ async function pickMe(name) {
 $('#whoamiBtns').addEventListener('click', e => { const b = e.target.closest('[data-me]'); if (b) pickMe(b.dataset.me); });
 
 $('#shareSetup').onclick = async () => {
-  const api = setForm.elements.api.value.trim(), key = setForm.elements.key.value.trim();
-  if (!api || !key) return toast('Fill in the URL and key first');
-  const link = `${location.origin}${location.pathname}?api=${encodeURIComponent(api)}&key=${encodeURIComponent(key)}`;
+  const link = location.origin + location.pathname;
   try {
-    if (navigator.share) await navigator.share({ title: "Robinson's", text: "Open this, tap your name, and allow notifications 💛", url: link });
-    else { await navigator.clipboard.writeText(link); toast('Setup link copied'); }
+    if (navigator.share) await navigator.share({ title: "Robinson's", text: 'Our family calendar 💛 Open it, type the family PIN, and tap Mum.', url: link });
+    else { await navigator.clipboard.writeText(link); toast('Link copied'); }
   } catch {}
 };
 

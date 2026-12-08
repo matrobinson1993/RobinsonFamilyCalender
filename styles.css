@@ -237,3 +237,5 @@ body.has-bg .mcell:not(.blank) { background: color-mix(in srgb, var(--bg) 75%, t
 .whoami-note { margin-top: 18px !important; font-size: 14px !important; }
 .connect { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .whoami-btns { flex-wrap: wrap; }
+.pin { text-align: center; font-size: 32px; letter-spacing: 12px; padding: 14px; border-radius: 18px; }
+.link-btn { border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: underline; padding: 8px; }

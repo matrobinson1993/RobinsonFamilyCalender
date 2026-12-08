@@ -9,6 +9,10 @@
 // A long private phrase. Both phones use it to talk to the sheet. Anyone with it can read/edit the calendar.
 const SECRET = 'change-me';
 
+// Family PIN (4 digits). Mum types this once in the app to connect, instead of pasting a link.
+// After 10 wrong tries, PIN entry is locked for an hour.
+const PIN = '';
+
 // Optional: your GitHub Pages address, so tapping a notification opens the app.
 const APP_URL = '';
 
@@ -52,6 +56,7 @@ function doPost(e) {
   let note = null, test = null, who = 'Someone';
   try {
     const body = JSON.parse(e.postData.contents);
+    if (body.action === 'join') return json_(join_(String(body.pin || '')));
     checkKey_(body.key);
     who = String(body.who || 'Someone').slice(0, 40);
     const lock = LockService.getScriptLock();
@@ -337,6 +342,21 @@ function setUpDailyDigest() {
     .filter(t => t.getHandlerFunction() === 'dailyDigest')
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('dailyDigest').timeBased().everyDays(1).atHour(7).create();
+}
+
+/* ---------- family PIN ---------- */
+
+// Swaps the family PIN for the shared key, so a phone can connect without a link.
+function join_(pin) {
+  if (!/^\d{4,8}$/.test(String(PIN))) return { ok: false, error: 'The family PIN is not set up in the script yet' };
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('pin_fails') || 0);
+  if (fails >= 10) return { ok: false, error: 'Too many wrong tries. Wait an hour and try again.' };
+  if (pin !== String(PIN)) {
+    cache.put('pin_fails', String(fails + 1), 3600);
+    return { ok: false, error: 'Wrong PIN' };
+  }
+  return { ok: true, key: SECRET };
 }
 
 /* ---------- helpers ---------- */
