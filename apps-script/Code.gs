@@ -58,7 +58,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  let note = null, who = 'Someone';
+  let note = null, test = null, who = 'Someone';
   try {
     const body = JSON.parse(e.postData.contents);
     checkKey_(body.key);
@@ -69,6 +69,7 @@ function doPost(e) {
       if (body.action === 'upsert') note = upsert_(clean_(body.event), who);
       else if (body.action === 'delete') note = remove_(String((body.event && body.event.id) || ''), who);
       else if (body.action === 'register') registerDevice_(String(body.token || ''), who, String(body.device || ''));
+      else if (body.action === 'test') test = true;
       else throw new Error('Unknown action');
     } finally {
       lock.releaseLock();
@@ -77,8 +78,9 @@ function doPost(e) {
     return json_({ ok: false, error: err.message });
   }
   const snap = snapshot_();
-  snap.version = 4;
+  snap.version = 5;
   snap.notified = note ? notifyOthers_(who, note) : [];
+  if (test) snap.notified = sendAll_("Robinson's", who + ' sent a test notification 👋', null);
   return json_(snap);
 }
 

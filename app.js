@@ -443,6 +443,33 @@ async function refreshPushToken() {
   } catch {}
 }
 
+// "Send test notification" button: notifies everyone, including you, and shows how each one went.
+function statusText(s) {
+  if (s === 200) return 'sent ✓';
+  if (s === 429) return 'blocked: too many messages (429)';
+  if (s === 404) return 'phone no longer registered (404)';
+  if (s === 401 || s === 403) return `not allowed (${s}): check the Firebase key`;
+  return `failed (${s})`;
+}
+async function sendTest() {
+  const el = $('#testStatus');
+  if (!cfg.api || !cfg.key || !cfg.name) { el.textContent = 'Save your settings first.'; return; }
+  el.textContent = 'Sending…';
+  try {
+    const j = await post({ action: 'test' });
+    if (j.version === undefined || j.version < 5) {
+      el.textContent = 'Your Google script is an older version. Paste in the latest Code.gs and redeploy as a New version.';
+      return;
+    }
+    const n = j.notified || [];
+    el.innerHTML = n.length
+      ? n.map(x => `${esc(x.name)} <small>(${x.via === 'app' ? 'app' : 'ntfy'})</small>: ${esc(statusText(x.status))}`).join('<br>')
+      : 'Nobody has notifications set up yet.';
+  } catch (err) {
+    el.textContent = "Couldn't reach the sheet: " + err.message;
+  }
+}
+
 /* ---------- settings ---------- */
 const setForm = $('#setForm');
 function openSettings() {
@@ -463,6 +490,9 @@ function openSettings() {
     : names.length
       ? `Your name needs to match one in the script (${names.map(esc).join(', ')}) to get notifications.`
       : 'Once connected, your notification topic will show here.';
+  $('#notifyInfo').insertAdjacentHTML('beforeend',
+    '<button type="button" id="testBtn" class="btn wide">Send test notification</button><div id="testStatus" class="push-status"></div>');
+  $('#testBtn').onclick = sendTest;
   $('#settings').showModal();
 }
 
