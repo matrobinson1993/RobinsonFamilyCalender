@@ -1,0 +1,89 @@
+# Robinson Family Calendar
+
+A year-at-a-glance family calendar for Mum, Dad, Remi and Marley. Mum and Dad can both add to it from their phones. The events are stored in a Google Sheet you both own. When one of you adds, edits or deletes something, the other gets a push notification.
+
+- **App:** a web app you install to your home screen (iPhone and Android), hosted free on GitHub Pages
+- **Data:** a Google Sheet that you can also open and edit directly
+- **Notifications:** sent through the free [ntfy](https://ntfy.sh) app. There's also an optional morning summary of the day's plans.
+
+Setup takes about 15 minutes and is easiest on a computer.
+
+---
+
+## 1. Make the Google Sheet backend (about 5 min)
+
+1. Go to [sheets.new](https://sheets.new) and name the sheet **Robinson Family Calendar**. Share it with your partner if you'd like you both to be able to open it.
+2. In the sheet, choose **Extensions → Apps Script**.
+3. Delete what's in `Code.gs`, then paste in the whole of [`apps-script/Code.gs`](apps-script/Code.gs) from this repo.
+4. Edit the three settings at the top of the file:
+   - `SECRET`: a long private phrase, for example `pavlova-kangaroo-sunset-4471`.
+   - `PEOPLE`: already set to **Mum** and **Dad**. Change the `CHANGE-ME` part of each topic to something random. If Remi or Marley get phones later, add them here.
+   - `APP_URL`: leave this blank for now. You'll fill it in at step 2.
+5. Click **⚙ Project Settings** and set the **Time zone** to yours (for example Australia/Melbourne).
+6. Click **Deploy → New deployment**. Choose the gear icon, then **Web app**, and set:
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   
+   Click **Deploy** and approve the permissions. Google will warn you that the app isn't verified. Choose **Advanced → Go to project**, because this is your own script.
+7. Copy the **Web app URL**, which ends in `/exec`.
+
+> **Changing the script later:** after you edit it, go to **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. Your URL stays the same.
+
+## 2. Put the app on GitHub Pages (about 5 min)
+
+1. Create a new repository on GitHub, for example `robinsonfamilycalender`. It must be **Public** to use free Pages. That's safe: the URL and key are kept on your phones, not in the code.
+2. Upload every file in this folder, keeping the `icons/` and `apps-script/` folders. To do that, choose **Add file → Upload files** and drag them all in.
+3. Go to **Settings → Pages**. Under *Build and deployment*, choose **Deploy from a branch**, then **main** and **/(root)**, and click Save.
+4. After about a minute, your app is live at `https://YOUR-USERNAME.github.io/robinsonfamilycalender/`.
+5. Optional: paste that address into `APP_URL` in the script and redeploy, so that tapping a notification opens the app.
+
+## 3. Install on both phones
+
+1. Open the GitHub Pages address on your phone.
+2. Settings opens automatically. Enter your **name** (**Mum** or **Dad**, exactly as written in `PEOPLE`), the **Web app URL** and the **key** (your `SECRET`), then tap Save.
+3. Tap **Share setup link** and send it to your partner. When they open it, the URL and key are already filled in, so they only need to type their name.
+4. Add the app to your home screen:
+   - **iPhone (Safari):** tap Share, then **Add to Home Screen**.
+   - **Android (Chrome):** tap ⋮, then **Install app** (or **Add to Home screen**).
+
+## 4. Turn on notifications
+
+1. Each of you installs **ntfy** from the App Store or Google Play. It's free.
+2. In ntfy, tap **+**, then subscribe to **your own** topic from `PEOPLE`. You can also see it in the app under ⚙︎ Settings.
+3. In the Apps Script editor, choose `testNotification` from the function menu and click **Run**. Both phones should buzz.
+
+After that, whenever one of you changes something, the other gets a notification such as *"Mum added an event: Swimming lesson (Remi, Marley), Sat 12 Dec 2026, 9:30am"*.
+
+**Optional morning summary:** in the script editor, run `setUpDailyDigest` once. Every day at about 7am, you'll both get a list of that day's events.
+
+---
+
+## Using it
+
+- **Year** shows all 12 months. Coloured dots mark days that have something on. Striped days are only "on hold". Tap a day to see or add events.
+- **Family filter:** tap Everyone, Mum, Dad, Remi or Marley to show only that person's events. Events tagged with nobody count as "Whole family" and always show.
+- **Upcoming** lists the next six months.
+- **Changes** shows who added, edited or deleted what. The badge counts your partner's changes since you last looked.
+- **+** adds an event. For each event you can set:
+  - **Who it's for:** tap one or more of Mum, Dad, Remi and Marley.
+  - **Times:** untick *All day* to set a start and end time.
+  - **Days or weeks:** set an end date, or tap a *Block out* button (2 days, Long weekend, 1 week, 2 weeks).
+  - **On hold:** for plans that aren't confirmed yet. They show dashed and striped until you untick it.
+  - **Repeats every year:** good for birthdays and anniversaries.
+  - **Type** (colour) and **notes**.
+- To change the family names or colours, edit the `FAMILY` list near the top of `app.js`.
+- If you're offline, your changes are saved and sync automatically when you're back online.
+- You can also edit the **Events** tab in the Google Sheet directly. Keep dates as `YYYY-MM-DD`.
+
+## Privacy notes
+
+- Anyone with both the web app URL **and** the key can read and edit the calendar. Only share the setup link with each other.
+- ntfy.sh topics are public to anyone who knows the name. Pick long, random topic names, and know that the notification text includes the event title and who it's for.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html`, `styles.css`, `app.js` | The app |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Makes it installable and lets it open offline |
+| `apps-script/Code.gs` | The Google Sheets backend and notifications |
