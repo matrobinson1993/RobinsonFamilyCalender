@@ -446,9 +446,9 @@ async function refreshPushToken() {
 // "Send test notification" button: notifies everyone, including you, and shows how each one went.
 function statusText(s) {
   if (s === 200) return 'sent ✓';
-  if (s === 429) return 'blocked: too many messages (429)';
+  if (s === 429) return 'blocked: daily limit (429). Add an ntfy access token to the script';
   if (s === 404) return 'phone no longer registered (404)';
-  if (s === 401 || s === 403) return `not allowed (${s}): check the Firebase key`;
+  if (s === 401 || s === 403) return `not allowed (${s}): check the ntfy token or Firebase key`;
   return `failed (${s})`;
 }
 async function sendTest() {

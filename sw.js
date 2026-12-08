@@ -1,5 +1,5 @@
 // Offline support: caches the app itself (never the calendar data, which comes from Google).
-const CACHE = 'robinsons-v9';
+const CACHE = 'robinsons-v10';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

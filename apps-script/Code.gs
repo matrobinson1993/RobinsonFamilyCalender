@@ -17,6 +17,10 @@ const PEOPLE = {
   'Dad': 'robinsons-dad-CHANGE-ME-q4m8z1',
 };
 
+// ntfy access token (starts with tk_). Free ntfy.sh account → Account → Access tokens → Create.
+// Without it, ntfy counts everyone on Google's shared servers together and soon runs out (error 429).
+const NTFY_TOKEN = '';
+
 // Optional: your GitHub Pages address, so tapping a notification opens the app.
 const APP_URL = '';
 
@@ -298,6 +302,7 @@ function prettyDate_(ds) {
 function push_(topic, title, message) {
   const headers = { Title: title, Tags: 'spiral_calendar' };
   if (APP_URL) headers.Click = APP_URL;
+  if (NTFY_TOKEN) headers.Authorization = 'Bearer ' + NTFY_TOKEN;
   try {
     const res = UrlFetchApp.fetch(NTFY_SERVER + '/' + encodeURIComponent(topic), {
       method: 'post', payload: message, contentType: 'text/plain; charset=utf-8',
