@@ -179,3 +179,8 @@ body.has-bg .month, body.has-bg .event, body.has-bg .log {
 body.has-bg .group-date, body.has-bg .empty { display: inline-block; background: color-mix(in srgb, var(--bg) 85%, transparent);
   padding: 2px 10px; border-radius: 10px; }
 body.has-bg .empty { display: block; }
+
+.push-status { margin-top: 8px; font-size: 13px; font-weight: 600; }
+.info .btn.wide { margin-top: 10px; }
+
+label.btn { color: var(--ink); flex-direction: row; justify-content: center; }

@@ -4,16 +4,14 @@
  * See README.md for the step-by-step setup.
  */
 
-/***** EDIT THESE THREE THINGS *****/
+/***** EDIT THESE SETTINGS *****/
 
 // A long private phrase. Both phones use it to talk to the sheet. Anyone with it can read/edit the calendar.
 const SECRET = 'change-me';
 
-// Everyone who uses the app on their own phone, with a private ntfy notification topic each.
-// Names must match what each person types in the app's Settings.
-// Make the topics hard to guess: anyone who knows a topic name can read its notifications.
-// If Remi or Marley get their own phones later, just add them here, e.g.
-//   'Remi': 'robinsons-remi-CHANGE-ME-h3k8w2',
+// OPTIONAL backup notifications through the ntfy app. Not needed if you use Firebase below.
+// Names must match what each person types in the app's Settings. Set a topic to '' to turn ntfy off for them.
+// Anyone with Firebase notifications turned on in the app won't get ntfy as well.
 const PEOPLE = {
   'Mum': 'robinsons-mum-CHANGE-ME-7k2p9x',
   'Dad': 'robinsons-dad-CHANGE-ME-q4m8z1',
@@ -22,11 +20,25 @@ const PEOPLE = {
 // Optional: your GitHub Pages address, so tapping a notification opens the app.
 const APP_URL = '';
 
+// ---- Firebase notifications (see README, "Notifications with Firebase") ----
+// 1. Firebase console → Project settings → General → Your apps → Web app → copy the firebaseConfig { ... }
+//    and paste it here in place of null.
+const FIREBASE_CONFIG = null;
+
+// 2. Project settings → Cloud Messaging → Web Push certificates → Generate key pair → paste the key here.
+const VAPID_KEY = '';
+
+// 3. Project settings → Service accounts → Generate new private key. Open the downloaded .json file,
+//    copy ALL of it, and paste it here in place of null. Keep this private.
+const SERVICE_ACCOUNT = null;
+
 /***********************************/
 
 const NTFY_SERVER = 'https://ntfy.sh';
 const EVENTS = 'Events';
 const LOG = 'Log';
+const DEVICES = 'Devices';
+const DEV_COLS = ['token', 'who', 'updatedAt', 'device'];
 const COLS = ['id', 'date', 'end', 'title', 'notes', 'category', 'yearly', 'createdBy', 'updatedBy', 'updatedAt',
   'time', 'endTime', 'people', 'tentative'];
 const LOG_COLS = ['when', 'who', 'action', 'title', 'date'];
@@ -56,6 +68,7 @@ function doPost(e) {
     try {
       if (body.action === 'upsert') note = upsert_(clean_(body.event), who);
       else if (body.action === 'delete') note = remove_(String((body.event && body.event.id) || ''), who);
+      else if (body.action === 'register') registerDevice_(String(body.token || ''), who, String(body.device || ''));
       else throw new Error('Unknown action');
     } finally {
       lock.releaseLock();
@@ -64,9 +77,8 @@ function doPost(e) {
     return json_({ ok: false, error: err.message });
   }
   const snap = snapshot_();
-  snap.version = 3;
+  snap.version = 4;
   snap.notified = note ? notifyOthers_(who, note) : [];
-  snap.people = Object.keys(PEOPLE);
   return json_(snap);
 }
 
@@ -115,7 +127,10 @@ function readLog_() {
 }
 
 function snapshot_() {
-  return { ok: true, events: readEvents_(), log: readLog_(), topics: PEOPLE };
+  return {
+    ok: true, events: readEvents_(), log: readLog_(), topics: PEOPLE,
+    push: firebaseReady_() ? { config: FIREBASE_CONFIG, vapidKey: VAPID_KEY } : null,
+  };
 }
 
 function clean_(ev) {
@@ -180,7 +195,98 @@ function log_(who, action, ev) {
     .setValues([[new Date().toISOString(), who, action, ev.title, ev.date]]);
 }
 
-/* ---------- notifications (ntfy) ---------- */
+/* ---------- devices (phones with app notifications turned on) ---------- */
+
+function readDevices_() {
+  return sheet_(DEVICES, DEV_COLS).getDataRange().getValues().slice(1)
+    .filter(r => r[0]).map(r => ({ token: String(r[0]), who: String(r[1]), updatedAt: cell_(r[2]), device: String(r[3]) }));
+}
+
+function registerDevice_(token, who, device) {
+  if (!token || token.length > 4096) throw new Error('Bad notification token');
+  const sh = sheet_(DEVICES, DEV_COLS);
+  const row = findRow_(sh, token);
+  const r = row > 0 ? row : sh.getLastRow() + 1;
+  sh.getRange(r, 1, 1, DEV_COLS.length).setNumberFormat('@')
+    .setValues([[token, who, new Date().toISOString(), device.slice(0, 100)]]);
+}
+
+function removeDevice_(token) {
+  const sh = sheet_(DEVICES, DEV_COLS);
+  const row = findRow_(sh, token);
+  if (row > 0) sh.deleteRow(row);
+}
+
+/* ---------- notifications ---------- */
+
+function firebaseReady_() {
+  return !!(FIREBASE_CONFIG && VAPID_KEY && SERVICE_ACCOUNT && SERVICE_ACCOUNT.private_key);
+}
+
+// Google login for Firebase, made from the service account key. Cached for 50 minutes.
+function accessToken_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('fcm_access_token');
+  if (hit) return hit;
+  const enc = o => Utilities.base64EncodeWebSafe(Utilities.newBlob(JSON.stringify(o)).getBytes()).replace(/=+$/, '');
+  const now = Math.floor(Date.now() / 1000);
+  const input = enc({ alg: 'RS256', typ: 'JWT' }) + '.' + enc({
+    iss: SERVICE_ACCOUNT.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  });
+  const sig = Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(input, SERVICE_ACCOUNT.private_key)).replace(/=+$/, '');
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+    method: 'post', muteHttpExceptions: true,
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: input + '.' + sig },
+  });
+  const j = JSON.parse(res.getContentText());
+  if (!j.access_token) throw new Error('Firebase login failed: ' + (j.error_description || j.error || res.getResponseCode()));
+  cache.put('fcm_access_token', j.access_token, 3000);
+  return j.access_token;
+}
+
+// Sends one notification to one phone through Firebase. Returns 200 when Firebase accepted it.
+function fcm_(token, title, body) {
+  try {
+    const res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + SERVICE_ACCOUNT.project_id + '/messages:send', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + accessToken_() },
+      payload: JSON.stringify({ message: {
+        token: token,
+        data: { title: title, body: body, url: APP_URL || '' },
+        webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+      } }),
+    });
+    const code = res.getResponseCode(), text = res.getContentText();
+    console.log('firebase -> ' + code + (code === 200 ? '' : ' ' + text.slice(0, 300)));
+    if (code === 404 || /UNREGISTERED/.test(text)) removeDevice_(token); // phone uninstalled or turned it off
+    return code;
+  } catch (err) {
+    console.warn('firebase failed: ' + err);
+    return String(err.message || err).slice(0, 120);
+  }
+}
+
+// Notify everyone except `except` (pass null to notify everyone).
+function sendAll_(title, body, except) {
+  const results = [], hasApp = {};
+  if (firebaseReady_()) {
+    readDevices_().forEach(d => {
+      if (d.who === except) return;
+      hasApp[d.who] = true;
+      results.push({ name: d.who, via: 'app', status: fcm_(d.token, title, body) });
+    });
+  }
+  Object.keys(PEOPLE).forEach(name => {
+    const topic = PEOPLE[name];
+    if (name === except || hasApp[name] || !topic || topic.indexOf('CHANGE-ME') >= 0) return;
+    results.push({ name: name, via: 'ntfy', status: push_(topic, title, body) });
+  });
+  console.log(JSON.stringify(results));
+  return results;
+}
+
+/* ---------- ntfy (optional backup) ---------- */
 
 function prettyDate_(ds) {
   const p = ds.split('-').map(Number);
@@ -219,22 +325,19 @@ function describe_(ev) {
 
 // Returns who was notified and how it went, so the app can show it.
 function notifyOthers_(who, note) {
-  const results = [];
-  Object.keys(PEOPLE).forEach(name => {
-    if (name === who) return;
-    let status;
-    try { status = push_(PEOPLE[name], who + ' ' + note.action + ' an event', describe_(note.ev)); }
-    catch (err) { status = String(err.message || err).slice(0, 120); }
-    results.push({ name: name, status: status });
-  });
-  return results;
+  try {
+    return sendAll_(who + ' ' + note.action + ' an event', describe_(note.ev), who);
+  } catch (err) {
+    return [{ name: '?', status: String(err.message || err).slice(0, 120) }];
+  }
 }
 
 /* ---------- optional extras (run from the editor) ---------- */
 
-// Run once to check both phones get a test notification.
+// Run to check every phone gets a test notification. Results show in the log below.
 function testNotification() {
-  Object.keys(PEOPLE).forEach(name => push_(PEOPLE[name], 'Robinson Family Calendar', 'Hi ' + name + ', notifications are working!'));
+  if (firebaseReady_() && !readDevices_().length) console.log('Firebase is set up, but no phone has tapped "Turn on notifications" in the app yet.');
+  sendAll_("Robinson's", 'Notifications are working! 🎉', null);
 }
 
 function covers_(e, ds) {
@@ -253,7 +356,7 @@ function dailyDigest() {
   if (!evs.length) return;
   const msg = evs.map(e => '• ' + (e.time ? prettyTime_(e.time) + ' ' : '') + e.title +
     (e.people.length ? ' (' + e.people.join(', ') + ')' : '')).join('\n');
-  Object.keys(PEOPLE).forEach(name => push_(PEOPLE[name], "Today's plans", msg));
+  sendAll_("Today's plans", msg, null);
 }
 
 // Run once to send the daily digest every morning around 7am.

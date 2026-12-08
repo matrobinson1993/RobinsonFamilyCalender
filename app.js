@@ -276,14 +276,11 @@ function reportNotify(j) {
   if (j.version === undefined) {
     return toast('Saved. Your Google script is an old version: redeploy it as a New version to get notifications.');
   }
-  const people = j.people || [];
-  if (cfg.name && !people.includes(cfg.name)) {
-    return toast(`Saved. Your name "${cfg.name}" isn't in the script (it has ${people.join(', ')}). Fix it in ⚙︎ Settings.`);
-  }
   const n = j.notified || [];
-  if (!n.length) return toast('Saved. Nobody else to notify.');
+  if (!n.length) return toast(j.push ? "Saved. Nobody else has turned on notifications yet." : 'Saved. Nobody else to notify.');
   const bad = n.filter(x => x.status !== 200);
-  if (!bad.length) toast(`Saved 🔔 Sent to ${n.map(x => x.name).join(' & ')}`);
+  const names = [...new Set(n.map(x => x.name))];
+  if (!bad.length) toast(`Saved 🔔 Sent to ${names.join(' & ')}`);
   else toast(`Saved, but the notification to ${bad.map(x => `${x.name} failed (${x.status})`).join(', ')}`);
 }
 
@@ -316,6 +313,7 @@ async function refresh() {
     if (!j.ok) throw new Error(j.error || 'Server error');
     applyServer(j);
     setSync('ok');
+    refreshPushToken();
   } catch (err) {
     setSync('err');
     if (navigator.onLine) toast(`Sync problem: ${err.message}`);
@@ -323,7 +321,7 @@ async function refresh() {
 }
 
 function applyServer(j) {
-  server = { events: j.events || [], log: j.log || [], topics: j.topics || {} };
+  server = { events: j.events || [], log: j.log || [], topics: j.topics || {}, push: j.push || null };
   store.set('oy.server', server);
   // Tell me what my partner changed since I last looked
   const seen = store.get('oy.seen', '');
@@ -389,6 +387,62 @@ $('#bgFile').addEventListener('change', async e => {
 });
 $('#bgRemove').onclick = () => { localStorage.removeItem('oy.bg'); applyBackground(); toast('Background removed'); };
 
+/* ---------- app notifications (Firebase) ---------- */
+const FB_VER = '10.12.2';
+let fbReady = null;
+function fbMessaging() {
+  if (!fbReady) fbReady = (async () => {
+    const [{ initializeApp }, m] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging.js`),
+    ]);
+    if (!(await m.isSupported())) throw new Error("this phone's browser doesn't support app notifications");
+    return { m, messaging: m.getMessaging(initializeApp(server.push.config)) };
+  })();
+  fbReady.catch(() => (fbReady = null));
+  return fbReady;
+}
+async function fbToken() {
+  const { m, messaging } = await fbMessaging();
+  const reg = await navigator.serviceWorker.ready;
+  return m.getToken(messaging, { vapidKey: server.push.vapidKey, serviceWorkerRegistration: reg });
+}
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function pushStatus(msg) { const el = $('#pushStatus'); if (el) el.textContent = msg; }
+
+async function enablePush() {
+  if (!server.push) return pushStatus('Firebase isn\'t set up in the Google script yet.');
+  if (isIOS && !isStandalone()) return pushStatus("On iPhone, add Robinson's to your Home Screen first, then open it from there and tap this again.");
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return pushStatus("This browser can't show notifications. Update your phone, then try again.");
+  if (!cfg.name) return pushStatus('Save your name first.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return pushStatus("Notifications are blocked. Allow them for Robinson's in your phone's Settings, then try again.");
+  pushStatus('Connecting…');
+  try {
+    const token = await fbToken();
+    applyServer(await post({ action: 'register', token, device: navigator.userAgent.slice(0, 100) }));
+    store.set('oy.push', token);
+    pushStatus('✅ Notifications are on for this phone.');
+  } catch (err) {
+    pushStatus("Couldn't turn on notifications: " + err.message);
+  }
+}
+
+// Firebase can change a phone's token now and then: keep the sheet up to date.
+let pushChecked = false;
+async function refreshPushToken() {
+  if (pushChecked || !server.push || !store.get('oy.push', '') || !('Notification' in window) || Notification.permission !== 'granted') return;
+  pushChecked = true;
+  try {
+    const token = await fbToken();
+    if (token && token !== store.get('oy.push', '')) {
+      await post({ action: 'register', token, device: navigator.userAgent.slice(0, 100) });
+      store.set('oy.push', token);
+    }
+  } catch {}
+}
+
 /* ---------- settings ---------- */
 const setForm = $('#setForm');
 function openSettings() {
@@ -398,7 +452,13 @@ function openSettings() {
   const names = Object.keys(server.topics || {});
   $('#peopleList').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   const topic = server.topics?.[cfg.name];
-  $('#notifyInfo').innerHTML = topic
+  const pushOn = store.get('oy.push', '') && 'Notification' in window && Notification.permission === 'granted';
+  if (server.push) {
+    $('#notifyInfo').innerHTML = `🔔 <b>Notifications</b><br>Get a notification when someone else changes the calendar.` +
+      `<button type="button" id="pushBtn" class="btn wide">${pushOn ? 'Notifications are on ✓ (tap to refresh)' : 'Turn on notifications on this phone'}</button>` +
+      `<div id="pushStatus" class="push-status">${isIOS && !isStandalone() ? "On iPhone this only works once Robinson's is on your Home Screen." : ''}</div>`;
+    $('#pushBtn').onclick = enablePush;
+  } else $('#notifyInfo').innerHTML = topic
     ? `🔔 <b>Notifications:</b> install the free <b>ntfy</b> app, tap +, and subscribe to <code>${esc(topic)}</code>. You'll get a push whenever ${esc(names.filter(n => n !== cfg.name).join(' or ') || 'your partner')} changes something.`
     : names.length
       ? `Your name needs to match one in the script (${names.map(esc).join(', ')}) to get notifications.`

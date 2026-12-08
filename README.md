@@ -4,7 +4,7 @@ A year-at-a-glance family calendar for Mum, Dad, Remi and Marley. Mum and Dad ca
 
 - **App:** a web app you install to your home screen (iPhone and Android), hosted free on GitHub Pages
 - **Data:** a Google Sheet that you can also open and edit directly
-- **Notifications:** sent through the free [ntfy](https://ntfy.sh) app. There's also an optional morning summary of the day's plans.
+- **Notifications:** sent straight to the app through Firebase (free), or through the ntfy app. There's also an optional morning summary of the day's plans.
 
 Setup takes about 15 minutes and is easiest on a computer.
 
@@ -46,15 +46,26 @@ Setup takes about 15 minutes and is easiest on a computer.
    - **iPhone (Safari):** tap Share, then **Add to Home Screen**.
    - **Android (Chrome):** tap ⋮, then **Install app** (or **Add to Home screen**).
 
-## 4. Turn on notifications
+## 4. Notifications with Firebase (recommended, about 10 min on a computer)
 
-1. Each of you installs **ntfy** from the App Store or Google Play. It's free.
-2. In ntfy, tap **+**, then subscribe to **your own** topic from `PEOPLE`. You can also see it in the app under ⚙︎ Settings.
-3. In the Apps Script editor, choose `testNotification` from the function menu and click **Run**. Both phones should buzz.
+Firebase sends notifications straight to the Robinson's app, so you don't need another app. It's free.
 
-After that, whenever one of you changes something, the other gets a notification such as *"Mum added an event: Swimming lesson (Remi, Marley), Sat 12 Dec 2026, 9:30am"*.
+1. Go to [console.firebase.google.com](https://console.firebase.google.com), click **Create a project**, name it `Robinsons`, turn Google Analytics **off**, and create it.
+2. On the project home page, click the **</>** (Web) button. Name the app `Robinson's` and click **Register app**. Copy the `firebaseConfig = { ... }` part (just the `{ ... }`) and paste it into `FIREBASE_CONFIG` in the script, in place of `null`.
+3. Click **⚙ → Project settings → Cloud Messaging**. Under *Web Push certificates*, click **Generate key pair**. Copy the key into `VAPID_KEY`.
+4. Still in Project settings, open **Service accounts** and click **Generate new private key**. A `.json` file downloads. Open it in Notepad or TextEdit, copy **everything**, and paste it into `SERVICE_ACCOUNT` in place of `null`. Keep this file private.
+5. Click **💾 Save** in Apps Script, then go to **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**.
+6. On each phone, open **Robinson's from the Home Screen** (iPhone needs iOS 16.4 or newer and must use the Home Screen app). Go to ⚙︎ → **Turn on notifications on this phone**, then tap **Allow**.
+7. In Apps Script, run **testNotification**. Every phone that turned notifications on should get "Notifications are working! 🎉". The log at the bottom shows `firebase -> 200` for each phone that Firebase accepted.
 
-**Optional morning summary:** in the script editor, run `setUpDailyDigest` once. Every day at about 7am, you'll both get a list of that day's events.
+After that, when someone adds or changes an event, everyone **else** gets a notification. The app also shows "Saved 🔔 Sent to …" so you know it went.
+
+**Optional morning summary:** run `setUpDailyDigest` once in the script editor. Every day at about 7am, everyone gets a list of that day's events.
+
+<details><summary>Using ntfy instead</summary>
+
+If you'd rather not set up Firebase, each person can install the free **ntfy** app and subscribe to their own topic from `PEOPLE` in the script. Leave the Firebase settings as they are. Anyone who has Firebase notifications turned on won't also get ntfy notifications.
+</details>
 
 ---
 
@@ -79,7 +90,8 @@ After that, whenever one of you changes something, the other gets a notification
 ## Privacy notes
 
 - Anyone with both the web app URL **and** the key can read and edit the calendar. Only share the setup link with each other.
-- ntfy.sh topics are public to anyone who knows the name. Pick long, random topic names, and know that the notification text includes the event title and who it's for.
+- If you use ntfy, its topics are public to anyone who knows the name, so pick long, random topic names.
+- The Firebase service account key in your script can send notifications to your phones, so keep the script private and never post it online.
 
 ## Files
 
