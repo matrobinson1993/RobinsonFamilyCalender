@@ -17,6 +17,14 @@ const PEOPLE = {
   'Dad': 'robinsons-dad-CHANGE-ME-q4m8z1',
 };
 
+// EMAIL notifications (simplest and most reliable). Put each person's email address here.
+// Google sends these itself. With the Gmail app on your phone, they arrive like a normal notification.
+// Anyone with an email address here gets email instead of ntfy.
+const EMAILS = {
+  'Mum': '',
+  'Dad': '',
+};
+
 // ntfy access token (starts with tk_). Free ntfy.sh account → Account → Access tokens → Create.
 // Without it, ntfy counts everyone on Google's shared servers together and soon runs out (error 429).
 const NTFY_TOKEN = '';
@@ -283,6 +291,12 @@ function sendAll_(title, body, except) {
       results.push({ name: d.who, via: 'app', status: fcm_(d.token, title, body) });
     });
   }
+  Object.keys(EMAILS).forEach(name => {
+    const to = String(EMAILS[name] || '').trim();
+    if (name === except || hasApp[name] || !to) return;
+    hasApp[name] = true;
+    results.push({ name: name, via: 'email', status: email_(to, title, body) });
+  });
   Object.keys(PEOPLE).forEach(name => {
     const topic = PEOPLE[name];
     if (name === except || hasApp[name] || !topic || topic.indexOf('CHANGE-ME') >= 0) return;
@@ -290,6 +304,22 @@ function sendAll_(title, body, except) {
   });
   console.log(JSON.stringify(results));
   return results;
+}
+
+/* ---------- email ---------- */
+
+function email_(to, title, body) {
+  try {
+    MailApp.sendEmail({
+      to: to, name: "Robinson's", subject: "📅 " + title,
+      body: body + (APP_URL ? '\n\nOpen the calendar: ' + APP_URL : ''),
+    });
+    console.log('email ' + to + ' -> sent');
+    return 200;
+  } catch (err) {
+    console.warn('email failed: ' + err);
+    return String(err.message || err).slice(0, 120);
+  }
 }
 
 /* ---------- ntfy (optional backup) ---------- */

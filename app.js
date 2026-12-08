@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 11; // shown in Settings
+const APP_VERSION = 12; // shown in Settings
 
 /* ---------- constants & helpers ---------- */
 const CATS = {
@@ -464,7 +464,7 @@ async function sendTest() {
     }
     const n = j.notified || [];
     el.innerHTML = n.length
-      ? n.map(x => `${esc(x.name)} <small>(${x.via === 'app' ? 'app' : 'ntfy'})</small>: ${esc(statusText(x.status))}`).join('<br>')
+      ? n.map(x => `${esc(x.name)} <small>(${esc(x.via || 'ntfy')})</small>: ${esc(statusText(x.status))}`).join('<br>')
       : 'Nobody has notifications set up yet.';
   } catch (err) {
     el.textContent = "Couldn't reach the sheet: " + err.message;
