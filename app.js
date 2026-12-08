@@ -2,22 +2,24 @@
 
 /* ---------- constants & helpers ---------- */
 const CATS = {
-  family:   { label: 'Family',                 color: '#e76f51' },
-  work:     { label: 'Work',                   color: '#2a9d8f' },
-  holiday:  { label: 'Holiday / travel',       color: '#e9b949' },
-  birthday: { label: 'Birthday / anniversary', color: '#9b5de5' },
-  other:    { label: 'Other',                  color: '#457b9d' },
+  family:   { label: 'Family',                 color: '#d9734e' },
+  work:     { label: 'Work',                   color: '#6b9080' },
+  holiday:  { label: 'Holiday / travel',       color: '#e0a458' },
+  birthday: { label: 'Birthday / anniversary', color: '#c97b9b' },
+  other:    { label: 'Other',                  color: '#6c8ead' },
 };
 // The family. Change names or colours here.
 const FAMILY = [
-  { name: 'Mum',    color: '#d1495b' },
-  { name: 'Dad',    color: '#00798c' },
-  { name: 'Remi',   color: '#7b5cd6' },
-  { name: 'Marley', color: '#e08e0b' },
+  { name: 'Mum',    color: '#d1708a' },
+  { name: 'Dad',    color: '#3e7c7f' },
+  { name: 'Remi',   color: '#9a7fd1' },
+  { name: 'Marley', color: '#e3a23b' },
 ];
 const personColor = n => (FAMILY.find(f => f.name === n) || { color: '#777' }).color;
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DOW = ['M','T','W','T','F','S','S'];
+// A little seasonal touch for each month (Southern Hemisphere seasons)
+const MONTH_EMOJI = ['🏖️','🍉','🍂','🍁','☕','🧣','❄️','🌧️','🌸','🌷','🌼','🎄'];
 
 const $ = s => document.querySelector(s);
 const store = {
@@ -98,6 +100,21 @@ function rebuild() {
 }
 
 /* ---------- rendering ---------- */
+function renderGreeting() {
+  const now = new Date(), h = now.getHours();
+  const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const t = todayIso();
+  let next = null, nextDay = null;
+  for (let i = 0; i < 60 && !next; i++) {
+    const ds = addDays(t, i);
+    const evs = eventsOn(ds).filter(e => i === 0 || !covers(e, addDays(ds, -1)));
+    if (evs.length) { next = evs[0]; nextDay = i; }
+  }
+  const when = nextDay === 0 ? 'today' : nextDay === 1 ? 'tomorrow' : nextDay !== null ? 'on ' + fmt(addDays(t, nextDay), { weekday: 'long', day: 'numeric', month: 'short' }) : '';
+  $('#greeting').innerHTML = `<p>${hello}${cfg.name ? ', ' + esc(cfg.name) : ''} 👋 ` +
+    (next ? `Next up: <strong>${esc(next.title)}</strong> ${when}${next.time && nextDay < 2 ? ' at ' + fmtTime(next.time) : ''}.` : 'Nothing planned yet. Tap + to add something.') + '</p>';
+}
+
 function renderYear() {
   $('#yearTitle').textContent = year;
   const t = todayIso(), now = new Date();
@@ -110,12 +127,12 @@ function renderYear() {
       const ds = iso(year, m, d), evs = eventsOn(ds);
       const dots = evs.slice(0, 3).map(e => `<i style="background:${cat(e).color}"></i>`).join('');
       const hold = evs.length && evs.every(e => e.tentative);
-      cells += `<button class="day${ds === t ? ' today' : ''}${evs.length ? ' has' : ''}${hold ? ' hold' : ''}" data-date="${ds}"` +
+      cells += `<button class="day${ds === t ? ' today' : ds < t ? ' past' : ''}${evs.length ? ' has' : ''}${hold ? ' hold' : ''}" data-date="${ds}"` +
         `${evs.length ? ` style="--c:${cat(evs[0]).color}"` : ''} aria-label="${fmt(ds)}${evs.length ? `, ${evs.length} event(s)` : ''}">` +
         `<b>${d}</b><span class="dots">${dots}</span></button>`;
     }
     const current = year === now.getFullYear() && m === now.getMonth();
-    html += `<div class="month${current ? ' current' : ''}"><h2>${MONTHS[m]}</h2><div class="grid">${cells}</div></div>`;
+    html += `<div class="month${current ? ' current' : ''}"><h2>${MONTHS[m]} <span>${MONTH_EMOJI[m]}</span></h2><div class="grid">${cells}</div></div>`;
   }
   $('#yearView').innerHTML = html;
 }
@@ -126,7 +143,7 @@ function card(e, ds) {
   const tt = timeText(e);
   const people = (e.people || []).length
     ? e.people.map(n => `<span style="--p:${personColor(n)}">${esc(n)}</span>`).join('')
-    : '<span style="--p:#6b7372">Whole family</span>';
+    : '<span style="--p:#a08b7d">Whole family</span>';
   return `<button class="event${e.tentative ? ' hold' : ''}" data-id="${esc(e.id)}" style="--c:${cat(e).color}"><span class="bar"></span><span class="body">` +
     `${e.tentative ? '<span class="tag-hold">ON HOLD</span>' : ''}` +
     `<strong>${tt ? `<span class="time">${tt}</span> · ` : ''}${esc(e.title)}</strong>` +
@@ -183,6 +200,7 @@ function renderFilters() {
 function renderAll() {
   rebuild();
   renderFilters();
+  renderGreeting();
   renderYear();
   if (view === 'upcoming') renderUpcoming();
   if (view === 'activity') renderActivity();
