@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 12; // shown in Settings
+const APP_VERSION = 13; // shown in Settings
 
 /* ---------- constants & helpers ---------- */
 const CATS = {
@@ -44,7 +44,8 @@ let outbox = store.get('oy.outbox', []);
 let events = [];
 let year = new Date().getFullYear();
 let openDay = null;
-let view = 'year';
+let view = store.get('oy.view', 'month');
+let cur = { y: new Date().getFullYear(), m: new Date().getMonth() }; // month shown in Month view
 let filter = store.get('oy.filter', 'all');
 
 // One-tap setup link: ?api=...&key=...
@@ -116,8 +117,54 @@ function renderGreeting() {
     (next ? `Next up: <strong>${esc(next.title)}</strong> ${when}${next.time && nextDay < 2 ? ' at ' + fmtTime(next.time) : ''}.` : 'Nothing planned yet. Tap + to add something.') + '</p>';
 }
 
+function renderTitle() {
+  const h = $('#yearTitle');
+  h.textContent = view === 'month' ? `${MONTHS[cur.m]} ${cur.y}` : year;
+  h.classList.toggle('small', view === 'month');
+  $('#prevYear').hidden = $('#nextYear').hidden = view !== 'year';
+}
+
+function shiftMonth(n) {
+  const d = new Date(cur.y, cur.m + n, 1);
+  cur = { y: d.getFullYear(), m: d.getMonth() };
+  year = cur.y;
+  renderTitle(); renderMonth();
+}
+
+function renderMonth() {
+  const { y, m } = cur, t = todayIso();
+  const days = new Date(y, m + 1, 0).getDate(), offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  let cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span class="mdow">${d}</span>`).join('') +
+    '<span class="mcell blank"></span>'.repeat(offset);
+  for (let d = 1; d <= days; d++) {
+    const ds = iso(y, m, d), evs = eventsOn(ds);
+    const chips = evs.slice(0, 3).map(e =>
+      `<span class="mchip${e.tentative ? ' hold' : ''}" style="--c:${cat(e).color}">${esc(e.title)}</span>`).join('') +
+      (evs.length > 3 ? `<span class="more">+${evs.length - 3} more</span>` : '');
+    cells += `<button class="mcell${ds === t ? ' today' : ds < t ? ' past' : ''}" data-date="${ds}"><span class="mnum">${d}</span>${chips}</button>`;
+  }
+  const trailing = (7 - ((offset + days) % 7)) % 7;
+  cells += '<span class="mcell blank"></span>'.repeat(trailing);
+
+  // List of this month's events under the grid
+  let list = '';
+  for (let d = 1; d <= days; d++) {
+    const ds = iso(y, m, d);
+    const evs = eventsOn(ds).filter(e => d === 1 || !covers(e, addDays(ds, -1)));
+    if (evs.length) list += `<div class="group-date">${fmt(ds, { weekday: 'long', day: 'numeric' })}</div>` + evs.map(e => card(e, ds)).join('');
+  }
+  const isThisMonth = y === new Date().getFullYear() && m === new Date().getMonth();
+  $('#monthView').innerHTML =
+    `<div class="mbar"><button class="btn small" data-shift="-1">‹ ${MONTHS[(m + 11) % 12].slice(0, 3)}</button>` +
+    `${isThisMonth ? '' : '<button class="btn small" data-today>Today</button>'}` +
+    `<button class="btn small" data-shift="1">${MONTHS[(m + 1) % 12].slice(0, 3)} ›</button></div>` +
+    `<div class="mgrid">${cells}</div>` +
+    `<h3 class="mlist-title">In ${MONTHS[m]}</h3>` +
+    (list || '<p class="empty">Nothing planned this month yet. Tap a day or + to add something.</p>');
+}
+
 function renderYear() {
-  $('#yearTitle').textContent = year;
+  renderTitle();
   const t = todayIso(), now = new Date();
   let html = '';
   for (let m = 0; m < 12; m++) {
@@ -133,7 +180,7 @@ function renderYear() {
         `<b>${d}</b><span class="dots">${dots}</span></button>`;
     }
     const current = year === now.getFullYear() && m === now.getMonth();
-    html += `<div class="month${current ? ' current' : ''}"><h2>${MONTHS[m]} <span>${MONTH_EMOJI[m]}</span></h2><div class="grid">${cells}</div></div>`;
+    html += `<div class="month${current ? ' current' : ''}"><h2 data-m="${m}">${MONTHS[m]} <span>${MONTH_EMOJI[m]}</span></h2><div class="grid">${cells}</div></div>`;
   }
   $('#yearView').innerHTML = html;
 }
@@ -202,7 +249,9 @@ function renderAll() {
   rebuild();
   renderFilters();
   renderGreeting();
-  renderYear();
+  renderTitle();
+  if (view === 'month') renderMonth();
+  if (view === 'year') renderYear();
   if (view === 'upcoming') renderUpcoming();
   if (view === 'activity') renderActivity();
   renderSheet();
@@ -217,9 +266,13 @@ function toast(msg) {
 function setSync(s) { $('#syncDot').className = 'sync ' + s; }
 
 function setView(v) {
-  view = v;
+  view = v; store.set('oy.view', v);
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('#monthView').hidden = v !== 'month';
   $('#yearView').hidden = v !== 'year';
+  renderTitle();
+  if (v === 'month') renderMonth();
+  if (v === 'year') { renderYear(); requestAnimationFrame(() => document.querySelector('.month.current')?.scrollIntoView({ block: 'center' })); }
   $('#upcomingView').hidden = v !== 'upcoming';
   $('#activityView').hidden = v !== 'activity';
   if (v === 'activity') { markSeen(); renderActivity(); }
@@ -500,8 +553,29 @@ function openSettings() {
 }
 
 /* ---------- wiring ---------- */
-$('#prevYear').onclick = () => { year--; renderYear(); };
-$('#nextYear').onclick = () => { year++; renderYear(); };
+$('#prevYear').onclick = () => { if (view === 'month') shiftMonth(-1); else { year--; renderYear(); } };
+$('#nextYear').onclick = () => { if (view === 'month') shiftMonth(1); else { year++; renderYear(); } };
+
+// Month view: tap a day, use the buttons, or swipe left/right to change month
+$('#monthView').addEventListener('click', e => {
+  const c = e.target.closest('.mcell[data-date]'); if (c) return openSheet(c.dataset.date);
+  const s = e.target.closest('[data-shift]'); if (s) return shiftMonth(+s.dataset.shift);
+  if (e.target.closest('[data-today]')) { cur = { y: new Date().getFullYear(), m: new Date().getMonth() }; year = cur.y; renderTitle(); renderMonth(); }
+});
+let touchX = null, touchY = null;
+$('#monthView').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
+$('#monthView').addEventListener('touchend', e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  touchX = null;
+}, { passive: true });
+
+// Year view: tap a month name to open it in Month view
+$('#yearView').addEventListener('click', e => {
+  const h = e.target.closest('.month h2[data-m]');
+  if (h) { cur = { y: year, m: +h.dataset.m }; setView('month'); }
+});
 $('#settingsBtn').onclick = openSettings;
 $('#fab').onclick = () => openEditor(null, openDay || todayIso());
 $('#sheetAdd').onclick = () => openEditor(null, openDay);
@@ -551,6 +625,7 @@ form.addEventListener('submit', e => {
     updatedAt: new Date().toISOString(),
   });
   $('#editor').close();
+  closeSheet();
 });
 
 $('#deleteBtn').onclick = function () {
@@ -558,6 +633,7 @@ $('#deleteBtn').onclick = function () {
   const ev = events.find(x => x.id === F('eid').value);
   if (ev) queue('delete', { id: ev.id, title: ev.title });
   $('#editor').close();
+  closeSheet();
 };
 
 setForm.addEventListener('submit', e => {
@@ -597,6 +673,6 @@ if ('serviceWorker' in navigator) {
 /* ---------- start ---------- */
 applyBackground();
 renderAll();
-requestAnimationFrame(() => document.querySelector('.month.current')?.scrollIntoView({ block: 'center' }));
+setView(view);
 if (!cfg.api || !cfg.key || !cfg.name) openSettings();
 else refresh();

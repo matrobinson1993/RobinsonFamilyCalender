@@ -185,3 +185,33 @@ body.has-bg .empty { display: block; }
 
 label.btn { color: var(--ink); flex-direction: row; justify-content: center; }
 .app-version { color: var(--muted); text-align: center; font-size: 12px; }
+
+/* ---------- Month view ---------- */
+.brand h1.small { font-size: 24px; white-space: nowrap; }
+.mbar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.btn.small { padding: 6px 12px; font-size: 14px; }
+.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; background: var(--card);
+  border-radius: var(--radius); padding: 8px 5px; box-shadow: var(--shadow); }
+.mdow { text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); padding: 2px 0 6px; }
+.mcell { min-height: 76px; border: 0; background: var(--bg); border-radius: 10px; padding: 3px 2px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; overflow: hidden; min-width: 0; }
+.mcell.blank { background: transparent; }
+.mcell.past { opacity: .55; }
+.mcell:active { transform: scale(.96); }
+.mnum { font-size: 12px; font-weight: 800; text-align: center; width: 22px; height: 22px; line-height: 22px;
+  border-radius: 50%; align-self: center; }
+.mcell.today .mnum { background: var(--brand); color: var(--brand-ink); }
+.mcell.today { box-shadow: inset 0 0 0 1.5px var(--brand); }
+.mchip { display: block; font-size: 9.5px; line-height: 1.25; font-weight: 700; padding: 1px 3px; border-radius: 4px;
+  background: color-mix(in srgb, var(--c) 22%, transparent); border-left: 3px solid var(--c);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.mchip b { font-weight: 800; }
+.mchip.hold { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 25%, transparent) 0 3px, transparent 3px 6px); }
+.more { font-size: 9.5px; font-weight: 800; color: var(--muted); text-align: center; }
+.mlist-title { font: 600 20px var(--serif); margin: 20px 4px 0; }
+.month h2[data-m] { cursor: pointer; }
+body.has-bg .mgrid { background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body.has-bg .mcell:not(.blank) { background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.tab { padding: 7px 4px; font-size: 14.5px; white-space: nowrap; }
+.mchip { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: normal; overflow-wrap: anywhere; hyphens: auto; font-size: 9px; padding: 1px 2px; }
+.mchip { letter-spacing: -.2px; font-weight: 650; }
