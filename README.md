@@ -38,12 +38,11 @@ Setup takes about 15 minutes and is easiest on a computer.
 
 ## 3. Install on both phones
 
-1. Open the GitHub Pages address on your phone.
-2. Settings opens automatically. Enter your **name** (**Mum** or **Dad**), the **Web app URL** and the **key** (your `SECRET`), then tap Save.
-3. Tap **Share setup link** and send it to your partner. When they open it, the URL and key are already filled in, so they only need to type their name.
-4. Add the app to your home screen:
-   - **iPhone (Safari):** tap Share, then **Add to Home Screen**.
-   - **Android (Chrome):** tap ⋮, then **Install app** (or **Add to Home screen**).
+**Dad (admin):** open the GitHub Pages address, open **Connection settings (Dad only)**, enter the **Web app URL** and **key**, choose your name, and tap Save. Then tap **Send setup link to Mum**.
+
+**Mum:** open the link Dad sent, tap **Mum**, and tap **Allow** for notifications. That's it.
+- **iPhone:** open the link in Safari, tap Share → **Add to Home Screen**, then open Robinson's from the home screen and tap **Mum**.
+- **Android:** tap ⋮ → **Install app** to put it on the home screen.
 
 ## 4. Notifications with Firebase (recommended, about 10 min on a computer)
 

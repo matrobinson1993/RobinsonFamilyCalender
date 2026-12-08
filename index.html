@@ -109,8 +109,6 @@
     <h3>Settings</h3>
     <label>Your name<input name="name" required list="peopleList" placeholder="Mum or Dad"></label>
     <datalist id="peopleList"></datalist>
-    <label>Sheet web app URL<input name="api" required type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
-    <label>Shared key<input name="key" required placeholder="The SECRET from the script"></label>
     <div class="field">
       <span class="lbl">Background photo <small>(just on this phone)</small></span>
       <div class="chips">
@@ -119,13 +117,30 @@
       </div>
     </div>
     <div id="notifyInfo" class="info"></div>
+    <details id="adv" class="adv">
+      <summary>Connection settings (Dad only)</summary>
+      <label>Sheet web app URL<input name="api" required type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label>Shared key<input name="key" required placeholder="The SECRET from the script"></label>
+      <button type="button" id="shareSetup" class="btn wide">Send setup link to Mum</button>
+      <small class="adv-note">She opens the link, taps her name, and allows notifications. That's it.</small>
+    </details>
     <div class="actions">
-      <button type="button" id="shareSetup" class="btn">Share setup link</button>
       <span class="spacer"></span>
       <button type="submit" class="btn primary">Save</button>
     </div>
   </form>
 </dialog>
+
+<!-- First-time "who are you?" screen -->
+<div id="whoami" class="whoami" hidden>
+  <div class="whoami-card">
+    <img src="icons/icon-192.png" alt="" width="76" height="76">
+    <h2>Welcome to Robinson's</h2>
+    <p>Who's this phone for?</p>
+    <div id="whoamiBtns" class="whoami-btns"></div>
+    <p id="whoamiNote" class="whoami-note"></p>
+  </div>
+</div>
 
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>

@@ -1,5 +1,8 @@
 'use strict';
-const APP_VERSION = 14; // shown in Settings
+const APP_VERSION = 15;
+// People who use the app on their own phone
+const PHONE_USERS = ['Mum', 'Dad'];
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent); // shown in Settings
 
 /* ---------- constants & helpers ---------- */
 const CATS = {
@@ -49,14 +52,29 @@ let cur = { y: new Date().getFullYear(), m: new Date().getMonth() }; // month sh
 let filter = store.get('oy.filter', 'all');
 
 // One-tap setup link: ?api=...&key=...
+// The link stays in the address so that "Add to Home Screen" keeps the connection
+// (an iPhone home-screen app doesn't share saved settings with Safari).
 (() => {
   const p = new URLSearchParams(location.search);
   if (p.get('api')) {
     cfg.api = p.get('api'); cfg.key = p.get('key') || '';
     store.set('oy.cfg', cfg);
-    history.replaceState(null, '', location.pathname);
   }
 })();
+function keepSetupInUrl() {
+  if (!cfg.api || !cfg.key) return;
+  const want = `?api=${encodeURIComponent(cfg.api)}&key=${encodeURIComponent(cfg.key)}`;
+  if (location.search !== want) history.replaceState(null, '', location.pathname + want);
+  if (IS_IOS) {
+    const base = location.origin + location.pathname;
+    const m = { name: 'Robinson Family Calendar', short_name: "Robinson's", start_url: base + want, scope: base,
+      display: 'standalone', background_color: '#fbf5ec', theme_color: '#fbf5ec',
+      icons: [{ src: new URL('icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] };
+    const link = document.querySelector('link[rel=manifest]');
+    if (link) link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+  }
+}
+keepSetupInUrl();
 
 /* ---------- event logic ---------- */
 function covers(e, ds) {
@@ -526,11 +544,12 @@ async function sendTest() {
 /* ---------- settings ---------- */
 const setForm = $('#setForm');
 function openSettings() {
+  $('#adv').open = !cfg.api || !cfg.key;
   document.querySelectorAll('.app-version').forEach(el => el.remove());
   setForm.elements.name.value = cfg.name || '';
   setForm.elements.api.value = cfg.api || '';
   setForm.elements.key.value = cfg.key || '';
-  $('#peopleList').innerHTML = FAMILY.map(f => `<option value="${esc(f.name)}">`).join('');
+  $('#peopleList').innerHTML = PHONE_USERS.map(n => `<option value="${esc(n)}">`).join('');
   const pushOn = store.get('oy.push', '') && 'Notification' in window && Notification.permission === 'granted';
   if (server.push) {
     $('#notifyInfo').innerHTML = `🔔 <b>Notifications</b><br>Get a notification when someone else changes the calendar.` +
@@ -633,16 +652,51 @@ setForm.addEventListener('submit', e => {
   e.preventDefault();
   cfg = { name: setForm.elements.name.value.trim(), api: setForm.elements.api.value.trim(), key: setForm.elements.key.value.trim() };
   store.set('oy.cfg', cfg);
+  keepSetupInUrl();
   $('#settings').close();
   refresh();
 });
+
+/* ---------- first-time "who are you?" ---------- */
+function showWhoami() {
+  $('#whoamiBtns').innerHTML = PHONE_USERS.map(n =>
+    `<button class="btn big" data-me="${esc(n)}" style="--p:${personColor(n)}">${esc(n)}</button>`).join('');
+  $('#whoamiNote').textContent = IS_IOS && !isStandalone()
+    ? "Tip: after this, tap Share → Add to Home Screen, then open Robinson's from your home screen."
+    : '';
+  $('#whoami').hidden = false;
+}
+
+async function pickMe(name) {
+  cfg.name = name; store.set('oy.cfg', cfg);
+  // Ask for notifications straight away, while it still counts as a tap (needed on iPhone)
+  let perm = 'default';
+  const canPush = 'Notification' in window && 'serviceWorker' in navigator && (!IS_IOS || isStandalone());
+  if (canPush) { try { perm = await Notification.requestPermission(); } catch {} }
+  $('#whoami').hidden = true;
+  renderAll();
+  await refresh();
+  if (perm === 'granted' && server.push) {
+    try {
+      const token = await fbToken();
+      applyServer(await post({ action: 'register', token, device: navigator.userAgent.slice(0, 100) }));
+      store.set('oy.push', token);
+      toast(`Hi ${name}! You're all set 🔔`);
+    } catch (err) { toast("Couldn't turn on notifications: " + err.message); }
+  } else if (IS_IOS && !isStandalone()) {
+    toast("Now tap Share → Add to Home Screen");
+  } else {
+    toast(`Hi ${name}! 👋`);
+  }
+}
+$('#whoamiBtns').addEventListener('click', e => { const b = e.target.closest('[data-me]'); if (b) pickMe(b.dataset.me); });
 
 $('#shareSetup').onclick = async () => {
   const api = setForm.elements.api.value.trim(), key = setForm.elements.key.value.trim();
   if (!api || !key) return toast('Fill in the URL and key first');
   const link = `${location.origin}${location.pathname}?api=${encodeURIComponent(api)}&key=${encodeURIComponent(key)}`;
   try {
-    if (navigator.share) await navigator.share({ title: 'Robinson Family Calendar setup', text: 'Open this to connect to the family calendar:', url: link });
+    if (navigator.share) await navigator.share({ title: "Robinson's", text: "Open this, tap your name, and allow notifications 💛", url: link });
     else { await navigator.clipboard.writeText(link); toast('Setup link copied'); }
   } catch {}
 };
@@ -667,5 +721,6 @@ if ('serviceWorker' in navigator) {
 applyBackground();
 renderAll();
 setView(view);
-if (!cfg.api || !cfg.key || !cfg.name) openSettings();
+if (!cfg.api || !cfg.key) openSettings();
+else if (!cfg.name) { showWhoami(); refresh(); }
 else refresh();
