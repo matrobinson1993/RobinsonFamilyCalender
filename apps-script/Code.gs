@@ -325,23 +325,32 @@ function covers_(e, ds) {
   return s <= en ? md >= s && md <= en : md >= s || md <= en;
 }
 
-// Morning summary of today's events, sent to both of you.
+// Morning summary: what's on today, sent to every phone with notifications on.
+const DIGEST_HOUR = 6;            // 6am (uses the time zone in Project Settings)
+const DIGEST_WHEN_EMPTY = true;   // false = no message on days with nothing on
+
 function dailyDigest() {
+  if (!firebaseReady_()) return;
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const evs = readEvents_().filter(e => covers_(e, today))
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-  if (!evs.length) return;
-  const msg = evs.map(e => '• ' + (e.time ? prettyTime_(e.time) + ' ' : '') + e.title +
-    (e.people.length ? ' (' + e.people.join(', ') + ')' : '')).join('\n');
-  sendAll_("Today's plans", msg, null);
+  if (!evs.length && !DIGEST_WHEN_EMPTY) return;
+  const msg = evs.length
+    ? evs.map(e => '• ' + (e.time ? prettyTime_(e.time) + ' ' : '') + e.title +
+        (e.people.length ? ' (' + e.people.join(', ') + ')' : '') + (e.tentative ? ' [on hold]' : '')).join('\n')
+    : 'Nothing on today. Enjoy! 🌞';
+  readDevices_().forEach(d => {
+    fcm_(d.token, 'Morning ' + d.who + ' ☀️ ' + (evs.length ? "Here's today" : ''), msg);
+  });
 }
 
-// Run once to send the daily digest every morning around 7am.
+// Run once from the editor to switch on the morning summary.
 function setUpDailyDigest() {
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'dailyDigest')
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('dailyDigest').timeBased().everyDays(1).atHour(7).create();
+  ScriptApp.newTrigger('dailyDigest').timeBased().everyDays(1).atHour(DIGEST_HOUR).nearMinute(0).create();
+  console.log('Morning summary is on: every day around ' + DIGEST_HOUR + 'am.');
 }
 
 /* ---------- family PIN ---------- */
